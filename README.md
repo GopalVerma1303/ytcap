@@ -4,7 +4,7 @@ Save the captions of a YouTube video as Markdown, plain text or SRT, with or wit
 
 ## Requirements
 
-1. macOS or Linux with `bash`
+1. macOS or Linux with `bash`, or Windows with Git Bash or WSL (see [Windows](#windows))
 2. [yt-dlp](https://github.com/yt-dlp/yt-dlp)
 3. [ffmpeg](https://ffmpeg.org)
 
@@ -29,6 +29,28 @@ chmod +x ~/.local/bin/ytcap
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
 ```
+
+### Windows
+
+The script needs `bash`, so it does not run directly in PowerShell or Command Prompt. Use Git Bash:
+
+1. Install [Git for Windows](https://git-scm.com), which includes Git Bash.
+2. In PowerShell, install both tools:
+
+   ```powershell
+   winget install yt-dlp.yt-dlp Gyan.FFmpeg
+   ```
+
+3. Open a new Git Bash window in the folder that contains the script, then run:
+
+   ```bash
+   mkdir -p ~/bin
+   cp ytcap ~/bin/ytcap
+   ```
+
+Git Bash normally has `~/bin` in its `PATH`, so you can now run `ytcap` from any folder in Git Bash.
+
+With WSL, follow the main steps above instead. Install yt-dlp and ffmpeg inside WSL, and add the `PATH` line to `~/.bashrc` instead of `~/.zshrc`.
 
 ## Usage
 
@@ -88,6 +110,7 @@ Plain text files end in `.txt` instead of `.md`. With timestamps, each line star
 | Problem                                  | What to do                                                                                        |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `No captions in 'en'`                    | Run `yt-dlp --list-subs "VIDEO_URL"` to see the available languages, then try one of those codes. |
-| `Missing yt-dlp` or `Missing ffmpeg`     | Run `brew install yt-dlp ffmpeg`.                                                                 |
+| `Missing yt-dlp` or `Missing ffmpeg`     | Run `brew install yt-dlp ffmpeg` on macOS, or `winget install yt-dlp.yt-dlp Gyan.FFmpeg` on Windows. |
 | Error 429, or "confirm you're not a bot" | YouTube is limiting your requests. Wait a while and try again.                                    |
-| Other download errors                    | Run `brew upgrade yt-dlp`, because YouTube changes often break older versions.                    |
+| Other download errors                    | Run `brew upgrade yt-dlp` on macOS, or `winget upgrade yt-dlp.yt-dlp` on Windows, because YouTube changes often break older versions. |
+| `$'\r': command not found` on Windows     | Git changed the line endings. Run `sed -i 's/\r$//' ~/bin/ytcap`.                                 |

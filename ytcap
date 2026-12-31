@@ -1,10 +1,18 @@
 #!/bin/bash
 # ytcap - save the captions of a YouTube video in the current folder.
 # Run it with no arguments and answer the questions, or pass the URL: ytcap URL
-# Needs: yt-dlp and ffmpeg (brew install yt-dlp ffmpeg)
+# Needs: yt-dlp and ffmpeg
+#   macOS:   brew install yt-dlp ffmpeg
+#   Windows: winget install yt-dlp.yt-dlp Gyan.FFmpeg (run ytcap in Git Bash)
+
+case $OSTYPE in
+  msys*|cygwin*) install="winget install yt-dlp.yt-dlp Gyan.FFmpeg" ;;
+  darwin*)       install="brew install yt-dlp ffmpeg" ;;
+  *)             install="see the README" ;;
+esac
 
 for tool in yt-dlp ffmpeg; do
-  command -v "$tool" >/dev/null || { echo "Missing $tool. Run: brew install yt-dlp ffmpeg"; exit 1; }
+  command -v "$tool" >/dev/null || { echo "Missing $tool. To install: $install"; exit 1; }
 done
 
 # ask "Question" "default" -> the answer is in $reply
