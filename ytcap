@@ -1,0 +1,115 @@
+#!/bin/bash
+# ytcap - save the captions of a YouTube video in the current folder.
+# Run it with no arguments and answer the questions, or pass the URL: ytcap URL
+# Needs: yt-dlp and ffmpeg (brew install yt-dlp ffmpeg)
+
+for tool in yt-dlp ffmpeg; do
+  command -v "$tool" >/dev/null || { echo "Missing $tool. Run: brew install yt-dlp ffmpeg"; exit 1; }
+done
+
+# ask "Question" "default" -> the answer is in $reply
+ask() {
+  read -r -p "$1 [$2]: " reply || { echo; exit 1; }
+  reply=${reply:-$2}
+}
+
+# choose "highest number" "default" -> asks until the answer is valid
+choose() {
+  while true; do
+    ask "Choose 1-$1" "$2"
+    [[ $reply =~ ^[1-9]$ ]] && (( reply <= $1 )) && return
+    echo "Please type a number from 1 to $1."
+  done
+}
+
+url=$1
+while [[ -z $url ]]; do
+  read -r -p "YouTube URL: " url || { echo; exit 1; }
+done
+
+ask "Caption language (en, hi, ...)" "en"
+lang=$reply
+
+echo
+echo "What do you want to save?"
+echo "  1) Text without timestamps"
+echo "  2) Text with timestamps"
+echo "  3) Both, as two files"
+echo "  4) SRT subtitle file"
+choose 4 1
+mode=$reply
+
+ext=srt
+if [[ $mode != 4 ]]; then
+  echo
+  echo "File type?"
+  echo "  1) Markdown (.md)"
+  echo "  2) Plain text (.txt)"
+  choose 2 1
+  [[ $reply == 1 ]] && ext=md || ext=txt
+fi
+
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+
+# download --write-auto-subs | --write-subs -> the caption file is in $srt
+download() {
+  yt-dlp --quiet --no-warnings --no-playlist --skip-download "$1" \
+    --sub-langs "$lang" --convert-subs srt \
+    -P "$tmp" -o "%(title).150B.%(ext)s" -- "$url" || return 1
+  srt=$(find "$tmp" -name '*.srt' | head -n 1)
+}
+
+echo
+echo "Getting the auto-generated captions..."
+srt=
+download --write-auto-subs || { echo "Download failed. See the error above."; exit 1; }
+if [[ -z $srt ]]; then
+  echo "None found. Trying the captions added by the uploader..."
+  download --write-subs || { echo "Download failed. See the error above."; exit 1; }
+fi
+if [[ -z $srt ]]; then
+  echo "No captions in '$lang'. See the languages this video has with:"
+  printf '  yt-dlp --list-subs "%s"\n' "$url"
+  exit 1
+fi
+
+# convert 0|1 -> prints the text, with [hh:mm:ss] in front of each line if 1.
+# Auto-captions repeat each line in the next caption, so repeats are dropped.
+convert() {
+  awk -v stamps="$1" -v ext="$ext" '
+    { gsub(/\r/, "") }
+    /^[0-9]+$/ && (NR == 1 || before == "") { before = $0; next }
+    { before = $0 }
+    /^[0-9:,]+ --> / { time = substr($1, 1, 8); next }
+    { gsub(/^[[:space:]]+|[[:space:]]+$/, "") }
+    $0 == "" || $0 == last { next }
+    {
+      last = $0
+      line = $0
+      if (stamps) line = "[" time "] " line
+      else if (ext == "md" && line ~ /^[>#]/) line = "\\" line
+      print line
+    }' "$srt"
+}
+
+# save "file name" command... -> writes the command output, asks before replacing
+save() {
+  local file=$1
+  shift
+  if [[ -e $file ]]; then
+    ask "\"$file\" already exists. Replace it? (y/n)" "n"
+    [[ $reply == [yY]* ]] || { echo "Skipped: $file"; return; }
+  fi
+  "$@" > "./$file" && echo "Saved: $PWD/$file"
+}
+
+name=$(basename "$srt" .srt)
+echo
+case $mode in
+  1) save "$name.$ext" convert 0 ;;
+  2) save "$name (timestamps).$ext" convert 1 ;;
+  3) save "$name.$ext" convert 0
+     save "$name (timestamps).$ext" convert 1 ;;
+  4) save "$name.srt" cat "$srt" ;;
+esac
